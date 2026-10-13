@@ -1,0 +1,21 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# captures & run artifacts (can be large / contain trial data)
+*.pcap
+*.pcapng
+data/*
+!data/README.md
+results/
+figures/
+*.log
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/

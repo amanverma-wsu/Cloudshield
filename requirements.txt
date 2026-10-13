@@ -1,0 +1,11 @@
+# Core deps. This grows as later phases land; kept minimal on purpose for Phase 0.
+# Pinned loosely for coursework; we record exact versions in run metadata at trial time.
+
+# web server (Phase 2)
+flask
+gunicorn
+
+# workloads + analysis (Phases 3, 7, 8)
+requests
+pandas
+matplotlib

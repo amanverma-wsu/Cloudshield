@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Blocks commits of capture files, trial data, or anything large.
+# Enable once per clone with:  git config core.hooksPath .githooks
+set -euo pipefail
+
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+
+# 1. Never commit packet captures or data/results artifacts.
+#    data/README.md is the one intentionally-tracked file under data/.
+flagged=$(echo "$staged" \
+  | grep -E '\.(pcap|pcapng)$|(^|/)data/|(^|/)results/' \
+  | grep -v -x 'data/README.md' || true)
+if [ -n "$flagged" ]; then
+  echo "pre-commit: refusing to commit a capture/data/results artifact:" >&2
+  echo "$flagged" >&2
+  echo "These are git-ignored on purpose; keep trial output out of the repo." >&2
+  exit 1
+fi
+
+# 2. Block any staged file larger than 5 MB (captures and dumps sneak in this way).
+limit=$((5 * 1024 * 1024))
+big=""
+for f in $staged; do
+  [ -f "$f" ] || continue
+  size=$(wc -c < "$f")
+  if [ "$size" -gt "$limit" ]; then
+    big="$big $f ($((size / 1024 / 1024)) MB)"
+  fi
+done
+if [ -n "$big" ]; then
+  echo "pre-commit: file(s) over 5 MB staged:$big" >&2
+  echo "Keep large artifacts out of git (use data/, which is ignored)." >&2
+  exit 1
+fi
+
+exit 0
