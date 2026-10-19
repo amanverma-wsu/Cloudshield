@@ -1,15 +1,15 @@
-# CloudShield isolated lab network (Phase 1).
+# CloudShield isolated lab network.
 #
 # One private bridge network, "labnet", marked internal so NOTHING here can reach the
-# internet or the campus network. Three hosts sit on it: the web server we protect, a
-# legitimate client, and a controlled flood source. The real server (Nginx + Flask) and the
-# real workload scripts arrive in later phases; for now the server is a plain Nginx page and
-# the client/flood are lightweight boxes with curl, just enough to prove the topology stands
-# up and is isolated.
+# internet or the campus network. Three hosts sit on it: the web server we protect (now the
+# real Nginx + Flask image, built from server/), a legitimate client, and a controlled flood
+# source. The client/flood are lightweight boxes with curl until the workload scripts land.
 
 services:
   server:
-    image: nginx:1.27-alpine
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
     container_name: cs-server
     networks: [labnet]
     # no "ports:" on purpose -- the server is reachable only from inside labnet
