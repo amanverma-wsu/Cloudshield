@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudShield test server</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; color: #1f1f1f; }
+    code { background: #f0f0ee; padding: 0.1rem 0.3rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>CloudShield test server</h1>
+  <p>This is the static page Nginx serves for the lab. It is the service we protect.</p>
+  <p>Dynamic endpoints (reverse-proxied to the Flask app):</p>
+  <ul>
+    <li><code>GET /healthz</code> &mdash; liveness check</li>
+    <li><code>GET /work</code> &mdash; fixed server-side work (the endpoint the flood targets)</li>
+  </ul>
+</body>
+</html>
