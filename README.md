@@ -98,7 +98,7 @@ Still a work in progress. We are building it in phases over the project window.
 - [x] Phase 0 - repo setup and scaffold
 - [x] Phase 1 - isolated lab network
 - [x] Phase 2 - web server (Nginx + Flask)
-- [ ] Phase 3 - workload generators
+- [ ] Phase 3 - workload generators **(in progress)**
 - [ ] Phase 4 - traffic monitor
 - [ ] Phase 5 - detectors + rate limiter
 - [ ] Phase 6 - three configs + trial harness
