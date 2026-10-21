@@ -1,5 +1,8 @@
 """Phase 3: tests target and rate validation, spike rate calculation,
 logging both HTTP responses and transport errors, and the overall workload runner.
+
+Also includes tests for invalid targets/rates/profiles, flood safety limits, 
+spike schedules, concurrency, HTTP and transport outcomes, and the JSONL schema.
 """
 
 import asyncio
@@ -71,6 +74,24 @@ def test_spike_rate_is_linear_with_peak_hold():
     assert rate_at(config, 7) == 6.0
 
 
+def test_spike_schedule_is_reproducible_for_same_configuration():
+    config = steady_config(
+        profile="spike",
+        rate_rps=None,
+        baseline_rps=2.0,
+        peak_rps=10.0,
+        ramp_up_seconds=2.0,
+        ramp_down_seconds=2.0,
+        duration_seconds=8.0,
+    )
+    sample_times = [0, 0.5, 1, 2, 4, 6, 7, 7.5]
+
+    first_run = [rate_at(config, elapsed) for elapsed in sample_times]
+    second_run = [rate_at(config, elapsed) for elapsed in sample_times]
+
+    assert first_run == second_run
+
+
 def test_rejects_spike_ramps_longer_than_duration():
     config = steady_config(
         profile="spike",
@@ -130,3 +151,29 @@ def test_records_raw_jsonl_for_http_response_and_transport_error():
     assert first_record["error"] is None
     assert any(record["error"] and record["error"]["type"] == "ConnectError" for record in records)
     assert all(record["status_code"] is None for record in records if record["error"])
+
+
+def test_runner_respects_concurrency_limit_and_emits_ordered_indices():
+    active_requests = 0
+    maximum_active_requests = 0
+
+    async def handler(request):
+        nonlocal active_requests, maximum_active_requests
+        active_requests += 1
+        maximum_active_requests = max(maximum_active_requests, active_requests)
+        await asyncio.sleep(0.02)
+        active_requests -= 1
+        return httpx.Response(200, request=request)
+
+    async def scenario():
+        config = steady_config(duration_seconds=0.08, concurrency=2, rate_rps=200)
+        output = io.StringIO()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await run_workload(config, output, client)
+        return [json.loads(line) for line in output.getvalue().splitlines()]
+
+    records = asyncio.run(scenario())
+    indices = [record["request_index"] for record in records]
+    assert 1 < maximum_active_requests <= 2
+    assert indices == list(range(1, len(indices) + 1))
+    assert all(record["status_code"] == 200 for record in records)

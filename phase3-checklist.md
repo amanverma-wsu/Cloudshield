@@ -37,7 +37,7 @@
 ### Wire the scripts into the isolated lab
 - [x] Replace the curl-only client and flood images in `docker-compose.yml` with the Python workload image, retaining curl for connectivity checks.
 - [x] Add an async HTTP client dependency (`httpx`); current `requirements.txt` also retains `requests` for other project uses.
-- [ ] Confirm both generators run on the existing isolated lab network and that the server remains unpublished to the host.
+- [x] Confirm both generators run on the existing isolated lab network and that the server remains unpublished to the host. Docker Compose integration verified HTTP 200 from client and flood, `labnet` has `internal=true`, and `cs-server` has no published host port; external DNS resolution from the client failed as expected.
 - [x] Preserve distinct client and flood source containers on `labnet` so Phase 4 can count them separately. Coordinate with Phase 4 (also done by me) on where source IPs are observed, especially if requests pass through a proxy; don’t implement the monitor as part of this phase.
 
 ### Record raw, reusable results
@@ -48,9 +48,9 @@
 - [x] Confirm logs and captures remain out of Git, consistent with `data/README.md`. Verified that `data/*` ignores workload JSONL and data files, while `*.log`, `*.pcap`, and `*.pcapng` also have ignore rules.
 
 ### Test the Phase 3 deliverables
-- [ ] Test configuration validation, scheduling, error handling, reproducibility, and the raw log schema.
-- [ ] Run each workload against the server and verify that raw records are written as expected.
-- [ ] Verify legitimate traffic continues concurrently with a bounded flood, without claiming or measuring detector or limiter effectiveness.
-- [ ] Document how to launch each generator, configure its workload, and interpret its raw logs.
+- [x] Test configuration validation, scheduling, error handling, reproducibility, and the raw log schema. Focused tests cover invalid targets/rates/profiles, flood safety limits, spike schedules, concurrency, HTTP and transport outcomes, and the JSONL schema.
+- [x] Run each workload against the server and verify that raw records are written as expected. The integration run produced 10 legitimate and 20 flood JSONL records, all with HTTP 200 and schema/version/config fields.
+- [x] Verify legitimate traffic continues concurrently with a bounded flood, without claiming or measuring detector or limiter effectiveness. The request intervals from both bounded 5-second generators overlapped.
+- [x] Document how to launch each generator, configure its workload, and interpret its raw logs in `lab/README.md` and `data/README.md`.
 
 Phase 3 is complete when both generators run safely inside the isolated lab, produce consistent raw request logs, and can create the workload shapes needed by later phases without implementing those phases’ monitoring, defenses, trial runner, metrics, or plots.
