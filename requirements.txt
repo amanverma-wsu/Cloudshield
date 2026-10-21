@@ -7,5 +7,6 @@ gunicorn
 
 # workloads + analysis (Phases 3, 7, 8)
 requests
+httpx
 pandas
 matplotlib

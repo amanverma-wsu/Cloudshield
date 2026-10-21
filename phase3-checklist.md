@@ -7,17 +7,26 @@
   - Using a one-shot CLI interface, launched with `docker compose run --rm client ...` or `docker compose run --rm flood ...`.
   - Both generators take explicit target, duration, concurrency, request-rate, and output settings; actual rates remain run-time inputs, not baked-in defaults.
   - The legitimate client selects a `steady` or `spike` profile. The spike profile takes explicit baseline/peak rates and ramp-up/ramp-down settings.
+  - The client CLI uses `--target`, `--duration-seconds`, `--concurrency`, `--profile`, rate/profile options, and `--output`; see `python -m workload.client --help`.
   - Restrict the target to the isolated lab server's `http://server/work` endpoint. Use `/healthz` only for readiness checks.
   - Treat request rate as the paced target rate and concurrency as the maximum in-flight requests; do not send catch-up bursts after delays.
-- [ ] Use `/work` for measured requests and reserve `/healthz` for readiness checks.
-- [ ] Decide on a raw per-request log schema that Phases 6–7 can consume.
-- [ ] Support the workload shapes needed later: steady legitimate traffic, a legitimate spike, and legitimate traffic running concurrently with a flood. Keep these as generator capabilities, not automated A/B/C trials.
+- [X] (reminder) Use `/work` for measured requests and reserve `/healthz` for readiness checks.
+- [x] Decide on a raw per-request log schema that Phases 6–7 can consume.
+  - Use JSON Lines (JSONL): one JSON object per request, with a versioned schema.
+  - Record `timestamp_utc` (request start, ISO 8601 UTC), `duration_ms`, `request_index`, `workload` (`legitimate` or `flood`), `profile` (such as `steady` or `spike`), `method`, `path`, and `status_code`.
+  - Record transport/request failures in an `error` field (`type` and concise `message`); use `null` for `status_code` when no HTTP response was received. For an HTTP response, leave `error` null, including for non-2xx status codes.
+  - Include `schema_version`; do not log response bodies or derive success/latency metrics. Trial/run identifiers and full run metadata are supplied by Phase 6 rather than defined as generator-owned orchestration here.
+- [x] Specify the workload shapes needed later without implementing automated A/B/C trials.
+  - **Steady legitimate:** send at the configured constant paced request rate for the configured duration.
+  - **Legitimate spike:** begin at the configured baseline rate, linearly ramp to the configured peak over the ramp-up duration, hold peak for the remaining middle interval, then linearly return to baseline over the ramp-down duration. The configured duration covers the full profile; reject settings whose ramp periods exceed it.
+  - **Normal + flood:** run the legitimate client with either legitimate profile while the separate flood generator sends at its own configured constant paced rate. Start the two one-shot commands close enough together to overlap; precise trial synchronization and A/B/C sequencing belong to Phase 6.
+  - In every profile, concurrency caps in-flight requests, rate pacing does not issue catch-up bursts, and selected rate values remain explicit run-time inputs.
 
 ### Implement the legitimate client
-- [ ] Write an async Python client for the lab server.
-- [ ] Support repeatable steady and spike profiles, with clearly configured ramp-up and ramp-down.
-- [ ] Record raw request observations, including timestamps, duration, status/result, and errors.
-- [ ] Make any randomness or variable scheduling reproducible with an explicit seed or configuration.
+- [x] Write an async Python client for the lab server in `workload/client.py`.
+- [x] Support repeatable steady and spike profiles, with clearly configured ramp-up and ramp-down.
+- [x] Record raw request observations, including timestamps, duration, status/result, and errors.
+- [x] Make any randomness or variable scheduling reproducible with an explicit seed or configuration. The client uses no randomness; its pacing is derived from the explicit profile settings.
 
 ### Implement the controlled HTTP flood generator
 - [ ] Write a separate async Python generator that targets only the lab server’s `/work` endpoint.
@@ -28,7 +37,7 @@
 
 ### Wire the scripts into the isolated lab
 - [ ] Replace or update the curl-only client and flood containers in `docker-compose.yml` so they can run the Python scripts.
-- [ ] Add an async HTTP client dependency; current `requirements.txt` lists synchronous `requests`.
+- [x] Add an async HTTP client dependency (`httpx`); current `requirements.txt` also retains `requests` for other project uses.
 - [ ] Confirm both generators run on the existing isolated lab network and that the server remains unpublished to the host.
 - [ ] Preserve distinct client and flood source containers so Phase 4 can count them separately. Coordinate with Phase 4 (also done by me) on where source IPs are observed, especially if requests pass through a proxy; don’t implement the monitor as part of this phase.
 
