@@ -108,6 +108,8 @@ async def _record_request(
     config: WorkloadConfig,
     output: TextIO,
     request_index: int,
+    workload: str,
+    profile: str,
 ) -> None:
     started_at = asyncio.get_running_loop().time()
     timestamp_utc = _utc_timestamp()
@@ -127,8 +129,8 @@ async def _record_request(
         "timestamp_utc": timestamp_utc,
         "duration_ms": round(duration_ms, 3),
         "request_index": request_index,
-        "workload": "legitimate",
-        "profile": config.profile,
+        "workload": workload,
+        "profile": profile,
         "method": "GET",
         "path": "/work",
         "status_code": status_code,
@@ -138,7 +140,14 @@ async def _record_request(
     output.flush()
 
 
-async def run_workload(config: WorkloadConfig, output: TextIO, client: httpx.AsyncClient) -> None:
+async def run_workload(
+    config: WorkloadConfig,
+    output: TextIO,
+    client: httpx.AsyncClient,
+    *,
+    workload: str = "legitimate",
+    profile: str | None = None,
+) -> None:
     validate_config(config)
     loop = asyncio.get_running_loop()
     started_at = loop.time()
@@ -168,7 +177,16 @@ async def run_workload(config: WorkloadConfig, output: TextIO, client: httpx.Asy
                 break
 
         request_index += 1
-        task = asyncio.create_task(_record_request(client, config, output, request_index))
+        task = asyncio.create_task(
+            _record_request(
+                client,
+                config,
+                output,
+                request_index,
+                workload,
+                profile or config.profile,
+            )
+        )
         in_flight.add(task)
 
         interval = 1.0 / rate_at(config, elapsed)

@@ -29,11 +29,10 @@
 - [x] Make any randomness or variable scheduling reproducible with an explicit seed or configuration. The client uses no randomness; its pacing is derived from the explicit profile settings.
 
 ### Implement the controlled HTTP flood generator
-- [ ] Write a separate async Python generator that targets only the lab server’s `/work` endpoint.
-- [ ] Fail closed for invalid or out-of-lab targets; require explicit duration and concurrency settings.
-- [ ] Add transparent hard safety ceilings, configured so they do **not** throttle or reshape the intended experimental load.
-- [ ] Record raw request observations in the same schema as the legitimate client.
-- [ ] Do not add source-IP spoofing, detection logic, or rate-limiting behavior.
+- [x] Write a separate async Python generator in `workload/flood.py` that targets only the lab server’s `/work` endpoint.
+- [x] Fail closed for invalid or out-of-lab targets; require explicit target, duration, concurrency, request rate, and output settings.
+- [x] Add transparent hard safety ceilings: 60 seconds per invocation, 8 in-flight requests, and 20 requests per second. Requests above a ceiling are rejected, not silently capped; these limits do not throttle accepted settings.
+- [x] Record raw request observations in the same JSONL schema as the legitimate client (`workload: "flood"`, `profile: "constant_rate"`).
 
 ### Wire the scripts into the isolated lab
 - [ ] Replace or update the curl-only client and flood containers in `docker-compose.yml` so they can run the Python scripts.
