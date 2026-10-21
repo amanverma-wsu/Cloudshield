@@ -4,7 +4,7 @@
 
 ### Define the generator interface
 - [x] Decide how each script is launched and configured.
-  - Using a one-shot CLI interface, launched with `docker compose run --rm client ...` or `docker compose run --rm flood ...`.
+  - Use a one-shot CLI interface: `docker compose run --rm client python -m workload.client ...` or `docker compose run --rm flood python -m workload.flood ...`.
   - Both generators take explicit target, duration, concurrency, request-rate, and output settings; actual rates remain run-time inputs, not baked-in defaults.
   - The legitimate client selects a `steady` or `spike` profile. The spike profile takes explicit baseline/peak rates and ramp-up/ramp-down settings.
   - The client CLI uses `--target`, `--duration-seconds`, `--concurrency`, `--profile`, rate/profile options, and `--output`; see `python -m workload.client --help`.
@@ -35,10 +35,10 @@
 - [x] Record raw request observations in the same JSONL schema as the legitimate client (`workload: "flood"`, `profile: "constant_rate"`).
 
 ### Wire the scripts into the isolated lab
-- [ ] Replace or update the curl-only client and flood containers in `docker-compose.yml` so they can run the Python scripts.
+- [x] Replace the curl-only client and flood images in `docker-compose.yml` with the Python workload image, retaining curl for connectivity checks.
 - [x] Add an async HTTP client dependency (`httpx`); current `requirements.txt` also retains `requests` for other project uses.
 - [ ] Confirm both generators run on the existing isolated lab network and that the server remains unpublished to the host.
-- [ ] Preserve distinct client and flood source containers so Phase 4 can count them separately. Coordinate with Phase 4 (also done by me) on where source IPs are observed, especially if requests pass through a proxy; don’t implement the monitor as part of this phase.
+- [x] Preserve distinct client and flood source containers on `labnet` so Phase 4 can count them separately. Coordinate with Phase 4 (also done by me) on where source IPs are observed, especially if requests pass through a proxy; don’t implement the monitor as part of this phase.
 
 ### Record raw, reusable results
 - [ ] Write per-request logs to the ignored `data/` area in a stable, documented format.
