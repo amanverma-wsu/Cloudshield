@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import sys
 from typing import TextIO
@@ -15,7 +16,11 @@ from urllib.parse import urlsplit
 import httpx
 
 SCHEMA_VERSION = 1
+GENERATOR_VERSION = "0.1.0"
 REQUEST_TIMEOUT_SECONDS = 10.0
+DATA_DIR = Path(
+    os.environ.get("CLOUDSHIELD_DATA_DIR", Path(__file__).resolve().parents[1] / "data")
+).resolve()
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,13 @@ def _positive_finite(value: float | None) -> bool:
     return value is not None and math.isfinite(value) and value > 0
 
 
+def resolve_output_path(filename: str, data_dir: Path = DATA_DIR) -> Path:
+    path = Path(filename)
+    if path.is_absolute() or path.name != filename or path.suffix.lower() != ".jsonl":
+        raise ValueError("output must be a .jsonl filename inside the ignored data directory")
+    return data_dir / path
+
+
 def rate_at(config: WorkloadConfig, elapsed_seconds: float) -> float:
     """Return the configured paced rate at elapsed time in a workload."""
     if config.profile == "steady":
@@ -103,6 +115,20 @@ def _utc_timestamp() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _request_config(config: WorkloadConfig, profile: str) -> dict[str, float | int | str | None]:
+    return {
+        "target": config.target,
+        "duration_seconds": config.duration_seconds,
+        "concurrency": config.concurrency,
+        "profile": profile,
+        "rate_rps": config.rate_rps,
+        "baseline_rps": config.baseline_rps,
+        "peak_rps": config.peak_rps,
+        "ramp_up_seconds": config.ramp_up_seconds,
+        "ramp_down_seconds": config.ramp_down_seconds,
+    }
+
+
 async def _record_request(
     client: httpx.AsyncClient,
     config: WorkloadConfig,
@@ -126,11 +152,13 @@ async def _record_request(
     duration_ms = (asyncio.get_running_loop().time() - started_at) * 1000
     record = {
         "schema_version": SCHEMA_VERSION,
+        "generator_version": GENERATOR_VERSION,
         "timestamp_utc": timestamp_utc,
         "duration_ms": round(duration_ms, 3),
         "request_index": request_index,
         "workload": workload,
         "profile": profile,
+        "config": _request_config(config, profile),
         "method": "GET",
         "path": "/work",
         "status_code": status_code,
@@ -207,7 +235,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--peak-rps", type=float, help="spike profile peak rate")
     parser.add_argument("--ramp-up-seconds", type=float, help="spike profile ramp-up duration")
     parser.add_argument("--ramp-down-seconds", type=float, help="spike profile ramp-down duration")
-    parser.add_argument("--output", required=True, help="new JSONL output file; existing files are not overwritten")
+    parser.add_argument(
+        "--output",
+        required=True,
+        help="new .jsonl filename under the ignored data directory; existing files are not overwritten",
+    )
     return parser
 
 
@@ -227,7 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         validate_config(config)
-        output_path = Path(config.output)
+        output_path = resolve_output_path(config.output)
         with output_path.open("x", encoding="utf-8", newline="\n") as output:
             limits = httpx.Limits(
                 max_connections=config.concurrency,

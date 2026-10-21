@@ -5,6 +5,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+ENV CLOUDSHIELD_DATA_DIR=/data
 RUN pip install --no-cache-dir httpx
 COPY . /app/workload/
 

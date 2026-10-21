@@ -9,7 +9,14 @@ import json
 import httpx
 import pytest
 
-from workload.client import WorkloadConfig, rate_at, run_workload, validate_config
+from workload.client import (
+    GENERATOR_VERSION,
+    WorkloadConfig,
+    rate_at,
+    resolve_output_path,
+    run_workload,
+    validate_config,
+)
 
 
 def steady_config(**overrides):
@@ -33,6 +40,16 @@ def test_rejects_target_outside_lab_work_endpoint():
 def test_rejects_non_positive_rate():
     with pytest.raises(ValueError, match="rate-rps"):
         validate_config(steady_config(rate_rps=0))
+
+
+def test_output_filename_is_confined_to_data_directory(tmp_path):
+    assert resolve_output_path("requests.jsonl", tmp_path) == tmp_path / "requests.jsonl"
+
+
+@pytest.mark.parametrize("filename", ["../outside.jsonl", "nested/requests.jsonl", "requests.csv"])
+def test_rejects_output_path_outside_data_filename_contract(filename, tmp_path):
+    with pytest.raises(ValueError, match="inside the ignored data directory"):
+        resolve_output_path(filename, tmp_path)
 
 
 def test_spike_rate_is_linear_with_peak_hold():
@@ -90,11 +107,23 @@ def test_records_raw_jsonl_for_http_response_and_transport_error():
     assert records
     first_record = records[0]
     assert first_record["schema_version"] == 1
+    assert first_record["generator_version"] == GENERATOR_VERSION
     assert first_record["timestamp_utc"].endswith("Z")
     assert first_record["duration_ms"] >= 0
     assert first_record["request_index"] == 1
     assert first_record["workload"] == "legitimate"
     assert first_record["profile"] == "steady"
+    assert first_record["config"] == {
+        "target": "http://server/work",
+        "duration_seconds": 0.05,
+        "concurrency": 2,
+        "profile": "steady",
+        "rate_rps": 40.0,
+        "baseline_rps": None,
+        "peak_rps": None,
+        "ramp_up_seconds": None,
+        "ramp_down_seconds": None,
+    }
     assert first_record["method"] == "GET"
     assert first_record["path"] == "/work"
     assert first_record["status_code"] == 503

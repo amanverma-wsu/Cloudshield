@@ -41,11 +41,11 @@
 - [x] Preserve distinct client and flood source containers on `labnet` so Phase 4 can count them separately. Coordinate with Phase 4 (also done by me) on where source IPs are observed, especially if requests pass through a proxy; don’t implement the monitor as part of this phase.
 
 ### Record raw, reusable results
-- [ ] Write per-request logs to the ignored `data/` area in a stable, documented format.
-- [ ] Include enough context to interpret raw records later: workload type, configured parameters, generator version, and timestamps.
-- [ ] Keep request-level observations distinct from summaries. Do not calculate success rates, latency percentiles, detection times, or FP/FN rates, those belong to Phase 7.
-- [ ] Don’t implement run orchestration or the full A/B/C trial record; Phase 6 owns those. Make the generator configuration available for the future harness to record.
-- [ ] Confirm logs and captures remain out of Git, consistent with `data/README.md`.
+- [x] Write per-request logs to the ignored `data/` area in a stable, documented JSONL format. Generators accept a new `.jsonl` filename only and resolve it under `data/`; schema version 1 is documented in `data/README.md`.
+- [x] Include enough context to interpret raw records later: workload type, effective configured parameters, generator version, and request timestamps. The per-request `config` object leaves trial IDs and A/B/C orchestration to Phase 6.
+- [X] Keep request-level observations distinct from summaries. Do not calculate success rates, latency percentiles, detection times, or FP/FN rates, those belong to Phase 7.
+- [x] Keep run orchestration and the full A/B/C trial record out of Phase 3; Phase 6 owns those. Each request record includes the effective generator `config` for the future harness to capture alongside its trial metadata.
+- [x] Confirm logs and captures remain out of Git, consistent with `data/README.md`. Verified that `data/*` ignores workload JSONL and data files, while `*.log`, `*.pcap`, and `*.pcapng` also have ignore rules.
 
 ### Test the Phase 3 deliverables
 - [ ] Test configuration validation, scheduling, error handling, reproducibility, and the raw log schema.

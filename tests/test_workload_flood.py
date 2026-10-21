@@ -8,7 +8,7 @@ import json
 import httpx
 import pytest
 
-from workload.client import WorkloadConfig, run_workload
+from workload.client import GENERATOR_VERSION, WorkloadConfig, run_workload
 from workload.flood import (
     MAX_CONCURRENCY,
     MAX_DURATION_SECONDS,
@@ -64,6 +64,10 @@ def test_records_flood_request_with_shared_jsonl_schema():
     records = asyncio.run(scenario())
     assert records
     assert all(record["schema_version"] == 1 for record in records)
+    assert all(record["generator_version"] == GENERATOR_VERSION for record in records)
     assert all(record["workload"] == "flood" for record in records)
     assert all(record["profile"] == "constant_rate" for record in records)
+    assert all(record["config"]["rate_rps"] == 40 for record in records)
+    assert all(record["config"]["concurrency"] == 2 for record in records)
+    assert all(record["config"]["profile"] == "constant_rate" for record in records)
     assert all(record["path"] == "/work" and record["method"] == "GET" for record in records)

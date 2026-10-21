@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from pathlib import Path
 import sys
 
 import httpx
@@ -11,6 +10,7 @@ import httpx
 from workload.client import (
     REQUEST_TIMEOUT_SECONDS,
     WorkloadConfig,
+    resolve_output_path,
     run_workload,
     validate_config,
 )
@@ -41,7 +41,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--duration-seconds", required=True, type=float, help="maximum 60 seconds")
     parser.add_argument("--concurrency", required=True, type=int, help="maximum 8 in-flight requests")
     parser.add_argument("--rate-rps", required=True, type=float, help="paced target rate; maximum 20 requests/second")
-    parser.add_argument("--output", required=True, help="new JSONL output file; existing files are not overwritten")
+    parser.add_argument(
+        "--output",
+        required=True,
+        help="new .jsonl filename under the ignored data directory; existing files are not overwritten",
+    )
     return parser
 
 
@@ -57,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         validate_flood_config(config)
-        output_path = Path(config.output)
+        output_path = resolve_output_path(config.output)
         with output_path.open("x", encoding="utf-8", newline="\n") as output:
             limits = httpx.Limits(
                 max_connections=config.concurrency,

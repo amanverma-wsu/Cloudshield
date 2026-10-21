@@ -27,13 +27,15 @@ new (the generators will not overwrite existing files).
 ```bash
 docker compose run --rm client python -m workload.client \
   --target http://server/work --duration-seconds 30 --concurrency 4 \
-  --profile steady --rate-rps 2 --output /data/client.jsonl
+  --profile steady --rate-rps 2 --output client.jsonl
 
 docker compose run --rm flood python -m workload.flood \
   --target http://server/work --duration-seconds 30 --concurrency 4 \
-  --rate-rps 5 --output /data/flood.jsonl
+  --rate-rps 5 --output flood.jsonl
 ```
 
 For a legitimate spike, replace `--profile steady --rate-rps 2` with
 `--profile spike --baseline-rps 2 --peak-rps 8 --ramp-up-seconds 10
 --ramp-down-seconds 10`. The flood generator rejects values above its safety limits.
+The `--output` value must be a new `.jsonl` filename; generators place it in the ignored
+`data/` directory on the host (mounted as `/data` in each container).
