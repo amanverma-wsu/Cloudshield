@@ -3,7 +3,8 @@
 # One private bridge network, "labnet", marked internal so NOTHING here can reach the
 # internet or the campus network. Three hosts sit on it: the web server we protect (now the
 # real Nginx + Flask image, built from server/), a legitimate client, and a controlled flood
-# source. The client/flood are lightweight boxes with curl until the workload scripts land.
+# source. The Python workload image includes curl for the connectivity checks and the
+# one-shot generators for measured traffic.
 
 services:
   server:
@@ -15,18 +16,26 @@ services:
     # no "ports:" on purpose -- the server is reachable only from inside labnet
 
   client:
-    image: curlimages/curl:8.11.1
+    build:
+      context: ../workload
+      dockerfile: Dockerfile
     container_name: cs-client
     command: ["sleep", "infinity"]
     networks: [labnet]
     depends_on: [server]
+    volumes:
+      - ../data:/data
 
   flood:
-    image: curlimages/curl:8.11.1
+    build:
+      context: ../workload
+      dockerfile: Dockerfile
     container_name: cs-flood
     command: ["sleep", "infinity"]
     networks: [labnet]
     depends_on: [server]
+    volumes:
+      - ../data:/data
 
 networks:
   labnet:
