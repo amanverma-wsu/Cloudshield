@@ -5,10 +5,11 @@ from dataclasses import dataclass
 import ipaddress
 import json
 import math
-from typing import Iterable, TypeAlias
+from typing import Iterable, Iterator, TextIO, TypeAlias
 
 
 IPAddress: TypeAlias = ipaddress.IPv4Address | ipaddress.IPv6Address
+COUNT_SCHEMA_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,10 @@ class WindowCount:
     source_ip: IPAddress
     window_start_epoch: int
     request_count: int
+
+
+class AccessRecordError(ValueError):
+    """A malformed Nginx access record with its input line number."""
 
 
 def count_by_source_window(
@@ -47,11 +52,40 @@ def count_by_source_window(
     ]
 
 
+def write_window_counts(counts: Iterable[WindowCount], output: TextIO) -> None:
+    """Write versioned JSONL count records in the provided order."""
+    for item in counts:
+        record = {
+            "schema_version": COUNT_SCHEMA_VERSION,
+            "source_ip": str(item.source_ip),
+            "window_start_epoch": item.window_start_epoch,
+            "window_end_epoch": item.window_start_epoch + 1,
+            "request_count": item.request_count,
+        }
+        output.write(json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n")
+
+
+def parse_access_records(lines: Iterable[str]) -> Iterator[RequestObservation]:
+    """Parse JSONL records, stopping with line context on the first malformed record."""
+    for line_number, line in enumerate(lines, start=1):
+        try:
+            observation = parse_access_record(line)
+        except ValueError as exc:
+            raise AccessRecordError(
+                f"invalid access record on line {line_number}: {exc}"
+            ) from exc
+        if observation is not None:
+            yield observation
+
+
 def _finite_number(record: dict[str, object], field: str) -> float:
     value = record.get(field)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field} must be a number")
-    number = float(value)
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{field} must be finite") from exc
     if not math.isfinite(number):
         raise ValueError(f"{field} must be finite")
     return number
@@ -65,7 +99,8 @@ def parse_access_record(line: str) -> RequestObservation | None:
         raise ValueError("access record is not valid JSON") from exc
     if not isinstance(record, dict):
         raise ValueError("access record must be a JSON object")
-    if record.get("schema_version") != 1:
+    schema_version = record.get("schema_version")
+    if isinstance(schema_version, bool) or schema_version != 1:
         raise ValueError("unsupported access-record schema version")
 
     uri = record.get("uri")
@@ -74,15 +109,24 @@ def parse_access_record(line: str) -> RequestObservation | None:
     if uri != "/work":
         return None
 
+    raw_source_ip = record.get("source_ip")
+    if not isinstance(raw_source_ip, str):
+        raise ValueError("source_ip must be a valid IP address")
     try:
-        source_ip = ipaddress.ip_address(record["source_ip"])
-    except (KeyError, TypeError, ValueError) as exc:
+        source_ip = ipaddress.ip_address(raw_source_ip)
+    except ValueError as exc:
         raise ValueError("source_ip must be a valid IP address") from exc
 
     completed_at = _finite_number(record, "completed_at_epoch")
     request_time = _finite_number(record, "request_time_seconds")
     if request_time < 0:
         raise ValueError("request_time_seconds cannot be negative")
+    method = record.get("method")
+    if not isinstance(method, str) or not method:
+        raise ValueError("method must be a non-empty string")
+    status = record.get("status")
+    if isinstance(status, bool) or not isinstance(status, int) or not 0 <= status <= 999:
+        raise ValueError("status must be an integer from 0 to 999")
 
     return RequestObservation(
         source_ip=source_ip,

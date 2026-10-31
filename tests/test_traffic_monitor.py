@@ -1,11 +1,15 @@
 """Phase 4: parse Nginx request records into monitor observations."""
+import io
 import json
 
 import pytest
 
 from detect.traffic_monitor import (
+    AccessRecordError,
     count_by_source_window,
     parse_access_record,
+    parse_access_records,
+    write_window_counts,
 )
 
 
@@ -79,6 +83,42 @@ def test_empty_observations_produce_no_window_counts():
     assert count_by_source_window([]) == []
 
 
+def test_writes_stable_versioned_jsonl_window_count_records():
+    counts = count_by_source_window(
+        [
+            work_observation(
+                source_ip="192.0.2.18",
+                completed_at_epoch=100.5,
+                request_time_seconds=0,
+            ),
+            work_observation(completed_at_epoch=100.25, request_time_seconds=0),
+            work_observation(completed_at_epoch=100.75, request_time_seconds=0),
+        ]
+    )
+    output = io.StringIO()
+
+    write_window_counts(counts, output)
+
+    lines = output.getvalue().splitlines()
+    assert len(lines) == 2
+    assert [json.loads(line) for line in lines] == [
+        {
+            "schema_version": 1,
+            "source_ip": "192.0.2.17",
+            "window_start_epoch": 100,
+            "window_end_epoch": 101,
+            "request_count": 2,
+        },
+        {
+            "schema_version": 1,
+            "source_ip": "192.0.2.18",
+            "window_start_epoch": 100,
+            "window_end_epoch": 101,
+            "request_count": 1,
+        },
+    ]
+
+
 @pytest.mark.parametrize("uri", ["/healthz", "/", "/work/"])
 def test_ignores_records_outside_exact_work_endpoint(uri):
     assert parse_access_record(access_record(uri=uri)) is None
@@ -88,10 +128,31 @@ def test_ignores_records_outside_exact_work_endpoint(uri):
     ("overrides", "message"),
     [
         ({"source_ip": "not-an-ip"}, "valid IP address"),
+        ({"source_ip": None}, "valid IP address"),
+        ({"completed_at_epoch": "100.25"}, "completed_at_epoch must be a number"),
         ({"completed_at_epoch": float("inf")}, "completed_at_epoch must be finite"),
         ({"request_time_seconds": -0.1}, "cannot be negative"),
+        ({"method": ""}, "method must be a non-empty string"),
+        ({"status": "200"}, "status must be an integer"),
+        ({"schema_version": True}, "unsupported access-record schema version"),
     ],
 )
 def test_rejects_invalid_observation_fields(overrides, message):
     with pytest.raises(ValueError, match=message):
         parse_access_record(access_record(**overrides))
+
+
+def test_jsonl_parser_reports_line_number_and_stops_on_malformed_record():
+    lines = [
+        access_record(),
+        '{"schema_version":1,"uri":"/work","source_ip":"not-an-ip"}',
+        access_record(completed_at_epoch=101),
+    ]
+
+    with pytest.raises(AccessRecordError, match="line 2: source_ip must be a valid IP address"):
+        list(parse_access_records(lines))
+
+
+def test_jsonl_parser_reports_malformed_json_line_number():
+    with pytest.raises(AccessRecordError, match="line 1: access record is not valid JSON"):
+        list(parse_access_records(["not-json"]))
