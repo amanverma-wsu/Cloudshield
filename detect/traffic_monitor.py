@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import ipaddress
 import json
 import math
+import sys
 from typing import Iterable, Iterator, TextIO, TypeAlias
 
 
@@ -27,6 +28,29 @@ class WindowCount:
 
 class AccessRecordError(ValueError):
     """A malformed Nginx access record with its input line number."""
+
+
+def main(
+    input_stream: TextIO | None = None,
+    output_stream: TextIO | None = None,
+    error_stream: TextIO | None = None,
+) -> int:
+    """Read Nginx JSONL observations from stdin and write complete count JSONL to stdout."""
+    if input_stream is None:
+        input_stream = sys.stdin
+    if output_stream is None:
+        output_stream = sys.stdout
+    if error_stream is None:
+        error_stream = sys.stderr
+
+    try:
+        observations = list(parse_access_records(input_stream))
+    except AccessRecordError as exc:
+        print(f"traffic-monitor: {exc}", file=error_stream)
+        return 2
+
+    write_window_counts(count_by_source_window(observations), output_stream)
+    return 0
 
 
 def count_by_source_window(
@@ -132,3 +156,7 @@ def parse_access_record(line: str) -> RequestObservation | None:
         source_ip=source_ip,
         observed_at_epoch=completed_at - request_time,
     )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

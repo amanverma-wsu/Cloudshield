@@ -7,6 +7,7 @@ import pytest
 from detect.traffic_monitor import (
     AccessRecordError,
     count_by_source_window,
+    main,
     parse_access_record,
     parse_access_records,
     write_window_counts,
@@ -156,3 +157,40 @@ def test_jsonl_parser_reports_line_number_and_stops_on_malformed_record():
 def test_jsonl_parser_reports_malformed_json_line_number():
     with pytest.raises(AccessRecordError, match="line 1: access record is not valid JSON"):
         list(parse_access_records(["not-json"]))
+
+
+def test_monitor_cli_writes_counts_after_successful_input():
+    input_stream = io.StringIO(
+        access_record(completed_at_epoch=100.25, request_time_seconds=0) + "\n"
+        + access_record(completed_at_epoch=100.75, request_time_seconds=0)
+        + "\n"
+    )
+    output_stream = io.StringIO()
+    error_stream = io.StringIO()
+
+    exit_code = main(input_stream, output_stream, error_stream)
+
+    assert exit_code == 0
+    assert json.loads(output_stream.getvalue()) == {
+        "schema_version": 1,
+        "source_ip": "192.0.2.17",
+        "window_start_epoch": 100,
+        "window_end_epoch": 101,
+        "request_count": 2,
+    }
+    assert error_stream.getvalue() == ""
+
+
+def test_monitor_cli_does_not_emit_partial_counts_on_invalid_input():
+    input_stream = io.StringIO(
+        access_record(completed_at_epoch=100.25, request_time_seconds=0) + "\n"
+        + "not-json\n"
+    )
+    output_stream = io.StringIO()
+    error_stream = io.StringIO()
+
+    exit_code = main(input_stream, output_stream, error_stream)
+
+    assert exit_code == 2
+    assert output_stream.getvalue() == ""
+    assert "line 2: access record is not valid JSON" in error_stream.getvalue()
