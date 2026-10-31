@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import ipaddress
 import json
 import math
-from typing import TypeAlias
+from typing import Iterable, TypeAlias
 
 
 IPAddress: TypeAlias = ipaddress.IPv4Address | ipaddress.IPv6Address
@@ -15,6 +15,36 @@ IPAddress: TypeAlias = ipaddress.IPv4Address | ipaddress.IPv6Address
 class RequestObservation:
     source_ip: IPAddress
     observed_at_epoch: float
+
+
+@dataclass(frozen=True)
+class WindowCount:
+    source_ip: IPAddress
+    window_start_epoch: int
+    request_count: int
+
+
+def count_by_source_window(
+    observations: Iterable[RequestObservation],
+) -> list[WindowCount]:
+    """Count observations in epoch-aligned one-second windows, in stable order."""
+    counts: dict[tuple[IPAddress, int], int] = {}
+    for observation in observations:
+        window_start = math.floor(observation.observed_at_epoch)
+        key = (observation.source_ip, window_start)
+        counts[key] = counts.get(key, 0) + 1
+
+    return [
+        WindowCount(source_ip, window_start, count)
+        for (source_ip, window_start), count in sorted(
+            counts.items(),
+            key=lambda item: (
+                item[0][1],
+                item[0][0].version,
+                int(item[0][0]),
+            ),
+        )
+    ]
 
 
 def _finite_number(record: dict[str, object], field: str) -> float:
