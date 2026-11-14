@@ -100,7 +100,7 @@ Still a work in progress. We are building it in phases over the project window.
 - [x] Phase 2 - web server (Nginx + Flask)
 - [x] Phase 3 - workload generators
 - [x] Phase 4 - traffic monitor
-- [ ] Phase 5 - detectors + rate limiter
+- [x] Phase 5 - detectors + rate limiter
 - [ ] Phase 6 - three configs + trial harness
 - [ ] Phase 7 - metrics + classifier
 - [ ] Phase 8 - analysis + plots
