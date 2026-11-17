@@ -10,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import sys
+import time
 from typing import TextIO
 from urllib.parse import urlsplit
 
@@ -136,7 +137,10 @@ async def _record_request(
     request_index: int,
     workload: str,
     profile: str,
+    stop_at_epoch: float | None = None,
 ) -> None:
+    if stop_at_epoch is not None and time.time() >= stop_at_epoch:
+        return
     started_at = asyncio.get_running_loop().time()
     timestamp_utc = _utc_timestamp()
     status_code: int | None = None
@@ -175,8 +179,11 @@ async def run_workload(
     *,
     workload: str = "legitimate",
     profile: str | None = None,
+    stop_at_epoch: float | None = None,
 ) -> None:
     validate_config(config)
+    if stop_at_epoch is not None and not math.isfinite(stop_at_epoch):
+        raise ValueError("stop_at_epoch must be finite")
     loop = asyncio.get_running_loop()
     started_at = loop.time()
     next_request_at = started_at
@@ -186,7 +193,7 @@ async def run_workload(
     while True:
         now = loop.time()
         elapsed = now - started_at
-        if elapsed >= config.duration_seconds:
+        if elapsed >= config.duration_seconds or (stop_at_epoch is not None and time.time() >= stop_at_epoch):
             break
 
         if len(in_flight) >= config.concurrency:
@@ -198,10 +205,13 @@ async def run_workload(
             continue
 
         if now < next_request_at:
-            await asyncio.sleep(next_request_at - now)
+            delay = next_request_at - now
+            if stop_at_epoch is not None:
+                delay = min(delay, max(0, stop_at_epoch - time.time()))
+            await asyncio.sleep(delay)
             now = loop.time()
             elapsed = now - started_at
-            if elapsed >= config.duration_seconds:
+            if elapsed >= config.duration_seconds or (stop_at_epoch is not None and time.time() >= stop_at_epoch):
                 break
 
         request_index += 1
@@ -213,6 +223,7 @@ async def run_workload(
                 request_index,
                 workload,
                 profile or config.profile,
+                stop_at_epoch,
             )
         )
         in_flight.add(task)

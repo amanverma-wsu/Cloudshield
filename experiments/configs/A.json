@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "target": "http://server/work",
+  "duration_seconds": 30,
+  "flood_start_seconds": 8,
+  "flood_duration_seconds": 15,
+  "lateness_seconds": 2,
+  "legitimate_rps": 2,
+  "spike_rps": 12,
+  "flood_rps": 20,
+  "client_concurrency": 4,
+  "flood_concurrency": 8,
+  "server_cpus": 0.5,
+  "work_iterations": 100000,
+  "fixed_threshold": 10,
+  "adaptive": {
+    "alpha": 0.3,
+    "k": 4.0,
+    "warmup": 5,
+    "min_threshold": 10.0
+  },
+  "limiter": {
+    "rate_per_second": 50,
+    "burst": 20,
+    "release_after": 2
+  },
+  "name": "A",
+  "detector": "none",
+  "enforce": false
+}
