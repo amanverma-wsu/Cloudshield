@@ -101,8 +101,8 @@ Still a work in progress. We are building it in phases over the project window.
 - [x] Phase 3 - workload generators
 - [x] Phase 4 - traffic monitor
 - [x] Phase 5 - detectors + rate limiter
-- [ ] Phase 6 - three configs + trial harness
-- [ ] Phase 7 - metrics + classifier
+- [x] Phase 6 - three configs + trial harness
+- [x] Phase 7 - metrics + classifier
 - [ ] Phase 8 - analysis + plots
 - [ ] Phase 9 - reproducibility (docker, run metadata)
 - [ ] Phase 10 - report and packaging
