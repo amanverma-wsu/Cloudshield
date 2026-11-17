@@ -1,0 +1,21 @@
+# Overlay on lab/docker-compose.yml. Never publishes host ports or adds an external network.
+services:
+  server:
+    build:
+      dockerfile: experiments/Dockerfile.server
+    container_name: cs-trial-server
+    cap_add: [NET_ADMIN, NET_RAW]
+    cpus: ${CS_SERVER_CPUS:-0.5}
+    environment:
+      CS_WORK_ITERATIONS: ${CS_WORK_ITERATIONS:-100000}
+    volumes:
+      - ${CS_TRIAL_DIRECTORY:?trial directory required}:/data
+      - ${CS_TRIAL_DIRECTORY}/nginx.conf:/etc/nginx/nginx.conf:ro
+  client:
+    container_name: cs-trial-client
+    volumes:
+      - ${CS_TRIAL_DIRECTORY}:/data
+  flood:
+    container_name: cs-trial-flood
+    volumes:
+      - ${CS_TRIAL_DIRECTORY}:/data
