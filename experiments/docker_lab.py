@@ -19,6 +19,19 @@ from experiments.config import ROOT
 from experiments.controller import Controller
 
 
+def parse_image_id(text):
+    """Accept a Docker content id and reject tags or empty inspect output."""
+    image = text.strip()
+    digest = image.removeprefix("sha256:")
+    if (
+        digest == image
+        or len(digest) != 64
+        or any(character not in "0123456789abcdef" for character in digest)
+    ):
+        raise RuntimeError(f"unexpected image id {image!r}")
+    return image
+
+
 def dump_jsonl(path, records):
     with Path(path).open("w", encoding="utf-8") as f:
         for r in records:
@@ -165,6 +178,31 @@ class DockerLab:
             raise RuntimeError("refusing noninternal network")
         return next(iter(networks.values()))["IPAddress"]
 
+    def image_ids(self):
+        """Image ids of the server, client, and flood containers that are running."""
+        ids = {}
+        for service in ("server", "client", "flood"):
+            lines = [
+                line.strip()
+                for line in self.command("ps", "-q", service).splitlines()
+                if line.strip()
+            ]
+            if len(lines) != 1:
+                raise RuntimeError(f"expected one container for {service}")
+            ids[service] = self._container_image_id(lines[0])
+        return ids
+
+    @staticmethod
+    def _container_image_id(container):
+        result = subprocess.run(
+            ["docker", "inspect", "--format", "{{.Image}}", container],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=15,
+        )
+        return parse_image_id(result.stdout)
+
     def run(self, c, workload, directory):
         directory = directory.resolve()
         self.env.update(
@@ -207,6 +245,7 @@ class DockerLab:
             if time.monotonic() > deadline:
                 raise RuntimeError("server did not become healthy")
             time.sleep(0.25)
+        self.image_ids_recorded = self.image_ids()
         sources = {
             role: self._source_ip(service)
             for role, service in [("legitimate", "client"), ("flood", "flood")]
@@ -384,6 +423,7 @@ class DockerLab:
             decision_lateness_seconds=c["lateness_seconds"],
             capture_snaplen=96,
             resource_stats="Docker stats sampled approximately every second",
+            image_ids=self.image_ids_recorded,
         )
 
     def close(self):

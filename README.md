@@ -78,10 +78,25 @@ tests/        unit tests
 ```bash
 git config core.hooksPath .githooks    # turns on the pre-commit artifact guard
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 ```
 
-We will document the rest (bringing up the lab, running trials) as we build those parts.
+Trials need Linux or WSL, with Docker running. Plotting a finished CSV does not.
+The rules for configs, failed trials, and output files are in
+[docs/PHASE6_7.md](docs/PHASE6_7.md).
+
+Smoke one trial, then summarize it and draw the figures:
+
+```bash
+python -m experiments.runner --configurations A --workloads W1 --repeats 1
+python -m analysis.metrics --input data/trials --output data/summary.csv
+python -m analysis.plots --input data/summary.csv --output data/figures
+```
+
+One of every combination is `--repeats 1` with no other filters (9 trials). The
+evaluation matrix is `--repeats 5` (45 trials). Each trial's `metadata.json`
+records the git revision, a hash of the source, the installed package versions,
+and the Docker image ids of the server, client, and flood containers.
 
 ## Safety
 
@@ -103,6 +118,6 @@ Still a work in progress. We are building it in phases over the project window.
 - [x] Phase 5 - detectors + rate limiter
 - [x] Phase 6 - three configs + trial harness
 - [x] Phase 7 - metrics + classifier
-- [ ] Phase 8 - analysis + plots
-- [ ] Phase 9 - reproducibility (docker, run metadata)
+- [x] Phase 8 - analysis + plots
+- [x] Phase 9 - reproducibility (run metadata: package versions and image ids)
 - [ ] Phase 10 - report and packaging
