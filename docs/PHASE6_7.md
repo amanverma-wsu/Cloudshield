@@ -76,7 +76,7 @@ The runner samples Docker CPU/memory statistics and records decision and success
 
 | File | Contents |
 | --- | --- |
-| `metadata.json` | Status, effective config, source addresses, trial/flood bounds, code hash/revision and Python/platform information |
+| `metadata.json` | Status, effective config, source addresses, trial/flood bounds, code hash/revision, Python/platform, host package versions, and Docker image ids |
 | `requests.jsonl` | Legitimate request outcomes and latency from phase 3 |
 | `flood.jsonl` | Flood outcomes; empty for W1/W2 |
 | `legitimate.events.json`, `flood.events.json` | Actual generation timing; flood events only in W3 |
@@ -108,7 +108,7 @@ No attack or no correct detection gives a null detection delay. Per-trial result
 
 The source package includes unit tests and a synthetic access-log-to-controller-to-metrics CLI integration test for A/B/C. Synthetic fixture data is created only in test temporary directories and is not presented as experimental results.
 
-The automated suite passes 134 tests. Three additional live tests require Docker. The authoring environment has no Docker executable/daemon. Live Docker, nftables and capture behavior therefore require the following local smoke tests before evaluation:
+The automated suite passes without Docker. Three additional live tests require Docker. Live Docker, nftables and capture behavior therefore require the following local smoke tests before evaluation:
 
 ```bash
 CS_RUN_DOCKER_TESTS=1 python -m pytest tests/test_phase67_docker.py -q -s
@@ -116,6 +116,23 @@ CS_RUN_DOCKER_TESTS=1 python -m pytest tests/test_phase67_docker.py -q -s
 
 This runs a short W3 trial for each configuration, stores evidence in `data/docker-smoke`, and calculates phase 7 metrics. Do not use smoke tests as the required repeated evaluation trials.
 
+## Phases 8 and 9
+
+Phase 8 turns the combined summary CSV into report figures and a table of means and sample standard deviations:
+
+```bash
+python -m analysis.plots --input data/summary.csv --output data/figures
+```
+
+No Docker is involved. The figures are legitimate success rate, median and 95th-percentile latency, false-positive and false-negative rates, and detection delay for W3 only. Empty cells stay blank. A bar is the mean of the repeats, the whisker is the sample standard deviation, and the points are the individual trials. Generated files belong under ignored `data/` and must not be committed. The HTML dashboard is unchanged and is still useful for a live demo.
+
+Phase 9 records two extra fields on every trial's `metadata.json`:
+
+- `package_versions` — versions of the host packages named in `requirements.txt`. A package that is not installed is JSON `null`.
+- `image_ids` — `sha256` ids of the server, client, and flood images, captured after those containers start. A failed trial keeps the ids when they were captured before the failure.
+
+`implementation_version` is `phase9-v1`. The lab Compose files are the ones phases 1 and 6 already ship.
+
 ## Team handoff
 
-These changes implement phases 6 and 7 only. Phase 8 plotting and phase 9's broader reproducibility work remain with their assigned owners. Submit each phase on its own feature branch/PR, following the team plan. The included patches are ordered: phase 7 builds on phase 6. Phase 6 also adds an optional absolute deadline to the phase 3 scheduler without changing its ordinary CLI or safety limits. Nothing needs to be pushed directly to main.
+Phases 6 through 9 are in this tree. Phase 10 (evaluation runs, report, and slides) is still open. Phase 6's optional absolute deadline on the phase 3 scheduler is unchanged. Now we just need do phase 10 with evaluations run then we can get report and slides ready.

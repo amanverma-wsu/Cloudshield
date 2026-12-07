@@ -169,6 +169,13 @@ class SimulatedDocker(DockerLab):
     def _source_ip(self, service):
         return {"client": "10.0.0.2", "flood": "10.0.0.3"}[service]
 
+    def image_ids(self):
+        return {
+            "server": "sha256:" + "a" * 64,
+            "client": "sha256:" + "b" * 64,
+            "flood": "sha256:" + "c" * 64,
+        }
+
     def command(self, *args, **kwargs):
         if args[:4] == ("exec", "-T", "client", "curl"):
             return '{"status":"ok"}'
@@ -274,6 +281,15 @@ def test_live_backend_success_has_complete_window_grid_and_cleanup(
         json.loads(x) for x in (path / "detections.jsonl").read_text().splitlines()
     ]
     assert metadata["status"] == "complete" and lab.closed
+    assert metadata["image_ids"] == lab.image_ids()
+    assert set(metadata["package_versions"]) == {
+        "flask",
+        "gunicorn",
+        "requests",
+        "httpx",
+        "pandas",
+        "matplotlib",
+    }
     assert len(records) == config["duration_seconds"] * 2
     assert all(not x["flagged"] for x in records)
 

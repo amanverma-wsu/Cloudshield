@@ -13,10 +13,25 @@ import re
 import sys
 import time
 import uuid
+from importlib.metadata import PackageNotFoundError, version
+
 from experiments.config import ROOT, load_config, validate_config
 from experiments.docker_lab import DockerLab
 
 WORKLOADS = ("W1", "W2", "W3")
+# Host packages the trial controller and the report depend on. Names match requirements.txt.
+TRACKED_PACKAGES = ("flask", "gunicorn", "requests", "httpx", "pandas", "matplotlib")
+
+
+def package_versions(names=TRACKED_PACKAGES):
+    """Installed distribution versions, or None when a requirement is not installed."""
+    found = {}
+    for name in names:
+        try:
+            found[name] = version(name)
+        except PackageNotFoundError:
+            found[name] = None
+    return found
 
 
 def source_provenance():
@@ -38,10 +53,11 @@ def source_provenance():
             )
     result = dict(
         upstream_base_commit="4f216a776a700c39d7d3d58c8c2b5a4ac21a3cca",
-        implementation_version="phase6-7-v1",
+        implementation_version="phase9-v1",
         source_fingerprint_sha256=digest.hexdigest(),
         source_revision=None,
         source_dirty=None,
+        package_versions=package_versions(),
     )
     try:
         top = subprocess.check_output(
@@ -114,6 +130,9 @@ def run_trial(config, workload, output, *, trial_id=None, backend=None):
             metadata.update(status="failed", cleanup_error=str(exc))
             raise
         finally:
+            recorded = getattr(lab, "image_ids_recorded", None)
+            if recorded:
+                metadata["image_ids"] = recorded
             metadata["finished_epoch"] = time.time()
             write_metadata(directory, metadata)
     return directory
